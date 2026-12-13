@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>晶體晶格實驗室 Crystal Lattice Lab｜晶胞、Miller 指數與堆積</title>
+<meta name="description" content="互動式晶胞 3D 投影、原子堆積因子、密度計算與 Miller 指數平面工具（教學簡化模型）。">
+<style>
+:root{--bg:#0b1220;--panel:#131e33;--panel2:#182741;--ink:#e8eefb;--muted:#9fb0cf;--acc:#38d6c4;--acc2:#ffb454;--acc3:#ff7a9c;--line:#2a3c5f;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1100px 600px at 80% -10%,#1b3260 0,var(--bg) 55%);color:var(--ink);line-height:1.55}
+header{padding:22px 16px 6px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:clamp(1.5rem,4.5vw,2.4rem);letter-spacing:.02em}
+h1 .en{color:var(--acc);font-size:.55em;display:block;letter-spacing:.18em;text-transform:uppercase}
+.sub{color:var(--muted);max-width:72ch;margin:.5em 0 0}
+main{max-width:1180px;margin:auto;padding:14px 16px 30px;display:grid;gap:16px}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:0 0 8px;font-size:1.15rem}
+.card h2 .tag{color:var(--acc);font-size:.75em;letter-spacing:.15em;margin-right:.5em}
+.grid2{display:grid;gap:16px}
+@media(min-width:880px){.grid2{grid-template-columns:1.15fr .85fr}}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#0e1830;color:var(--ink);border-radius:999px;padding:7px 14px;transition:.15s}
+button:hover{border-color:var(--acc)}
+button[aria-pressed="true"]{background:var(--acc);color:#04231e;border-color:var(--acc);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+canvas{display:block;width:100%;height:auto;background:radial-gradient(420px 300px at 50% 42%,#1a2c4f,#0a1326 75%);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.controls{display:grid;gap:10px;margin-top:12px}
+@media(min-width:640px){.controls{grid-template-columns:1fr 1fr}}
+label{font-size:.92rem;color:var(--muted);display:grid;gap:4px}
+label b{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=number],select{font:inherit;background:#0e1830;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px;margin:12px 0}
+.stat{background:#0d1730;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:.78rem;color:var(--muted);letter-spacing:.06em}
+.stat .v{font-size:1.3rem;font-weight:800;color:var(--acc)}
+.stat .u{font-size:.8rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--acc);font-size:.82rem;letter-spacing:.05em}
+tr.hl td{background:rgba(56,214,196,.12);font-weight:600}
+.tablewrap{overflow-x:auto}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#0d1730;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;overflow-x:auto;white-space:nowrap}
+.note{color:var(--muted);font-size:.9rem}
+.warn{border-left:4px solid var(--acc2);padding:6px 12px;background:rgba(255,180,84,.08);border-radius:0 8px 8px 0}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:var(--muted);margin-top:8px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:5px}
+.hkl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+footer{max-width:1180px;margin:auto;padding:0 16px 34px;color:var(--muted);font-size:.88rem}
+.big{font-size:1.05rem}
+output{font-weight:700;color:var(--acc2)}
+</style>
+</head>
+<body>
+<header>
+<h1><span class="en">Crystal Lattice Lab</span>晶體晶格實驗室</h1>
+<p class="sub">拖曳旋轉七種典型晶胞，比較配位數與原子堆積因子（APF），用晶格常數估算密度，並把 Miller 指數 (hkl) 畫成晶胞內的平面。所有數值皆為<strong>硬球理想模型</strong>的教學近似。</p>
+</header>
+<main>
+<section class="card" aria-labelledby="h-cell">
+<h2 id="h-cell"><span class="tag">01</span>晶胞檢視器 Unit Cell Viewer</h2>
+<div class="btnrow" id="structBtns" role="group" aria-label="選擇晶體結構"></div>
+<div class="grid2">
+<div>
+<canvas id="cellCanvas" width="640" height="520" aria-label="可拖曳旋轉的晶胞三維投影圖" role="img"></canvas>
+<div class="legend" id="legend"></div>
+<div class="controls">
+<label><b>水平旋轉 yaw</b><input type="range" id="yaw" min="-180" max="180" step="1" value="-32" aria-label="水平旋轉角度"></label>
+<label><b>俯仰 pitch</b><input type="range" id="pitch" min="-85" max="85" step="1" value="24" aria-label="俯仰角度"></label>
+<label><b>原子半徑顯示比例</b><input type="range" id="radiusScale" min="25" max="100" step="1" value="62" aria-label="原子半徑顯示比例（百分比）"></label>
+<label><b>自動旋轉</b><span><button id="spinBtn" type="button" aria-pressed="false">▶ 開始自動旋轉</button>
+<button id="resetView" type="button">重設視角</button></span></label>
+</div>
+<p class="note">操作：在圖上拖曳（滑鼠／觸控）或用滑桿旋轉；滑桿可用鍵盤方向鍵調整。原子大小為示意比例，非真實相對半徑（離子晶體除外，見說明）。</p>
+</div>
+<div>
+<h3 id="structName" class="big" style="margin:.2em 0"></h3>
+<p id="structDesc" class="note"></p>
+<div class="stats">
+<div class="stat"><div class="k">每晶胞原子／式單位</div><div class="v" id="stAtoms">–</div><div class="u" id="stAtomsU"></div></div>
+<div class="stat"><div class="k">配位數 CN</div><div class="v" id="stCN">–</div><div class="u">最近鄰數目</div></div>
+<div class="stat"><div class="k">堆積因子 APF</div><div class="v" id="stAPF">–</div><div class="u" id="stAPFU"></div></div>
+<div class="stat"><div class="k">晶格常數 a 與半徑 r</div><div class="v" id="stAR" style="font-size:1.05rem">–</div><div class="u" id="stARU"></div></div>
+</div>
+<div class="formula" id="structFormula"></div>
+<p class="note"><b>典型例子（typical examples）：</b><span id="structExamples"></span></p>
+<p class="note" id="structNote"></p>
+</div>
+</div>
+</section>
+
+<section class="card" aria-labelledby="h-table">
+<h2 id="h-table"><span class="tag">02</span>結構比較表 Comparison</h2>
+<div class="tablewrap"><table id="cmpTable">
+<thead><tr><th>結構</th><th>每晶胞原子／式單位</th><th>配位數</th><th>APF（硬球）</th><th>a 與 r 關係</th><th>典型例子</th></tr></thead>
+<tbody></tbody></table></div>
+<p class="note">APF = 晶胞內原子（硬球）總體積 ÷ 晶胞體積。離子晶體的 APF 依陽／陰離子半徑比而定，表中以常見離子半徑估算，僅供比較。</p>
+</section>
+
+<section class="card" aria-labelledby="h-density">
+<h2 id="h-density"><span class="tag">03</span>密度計算機 Density Calculator</h2>
+<p class="note">ρ = n·M / (N<sub>A</sub>·a³)，其中 n = 每晶胞原子（或式單位）數、M = 莫耳質量、a = 立方晶胞邊長。HCP 為六方晶胞，公式不同，本計算機以立方晶胞為主（選 HCP 時改用六方晶胞體積 V = (3√3/2)a²c，c 取理想值 1.633a）。</p>
+<div class="presets" id="densityPresets" aria-label="密度預設範例"></div>
+<div class="controls">
+<label><b>結構（決定 n）</b><select id="densStruct" aria-label="密度計算的結構"></select></label>
+<label><b>莫耳質量 M（g/mol）</b><input type="number" id="densM" step="any" min="0" value="63.546" aria-label="莫耳質量，克每莫耳"></label>
+<label><b>晶格常數 a（pm）</b><input type="number" id="densA" step="any" min="0" value="361.5" aria-label="晶格常數 a，皮米"></label>
+<label><b>每晶胞原子／式單位 n（可覆寫）</b><input type="number" id="densN" step="any" min="0" value="4" aria-label="每晶胞原子數"></label>
+</div>
+<p class="big">估算密度 ρ ≈ <output id="densOut">–</output> g/cm³</p>
+<p class="note" id="densNote"></p>
+</section>
+
+<section class="card" aria-labelledby="h-miller">
+<h2 id="h-miller"><span class="tag">04</span>Miller 指數平面 Miller Indices (hkl)</h2>
+<p class="note">輸入整數 h、k、l（可為 0 或負數；三者不可全為 0）。截距 = 1/h、1/k、1/l（以晶格常數為單位）；指數為 0 表示平面與該軸平行，截距為 ∞。負指數以「平移一個晶胞」的方式畫在單位晶胞內，平面族方向相同。</p>
+<div class="grid2">
+<div>
+<canvas id="millerCanvas" width="520" height="440" aria-label="Miller 指數平面在立方晶胞中的投影圖" role="img"></canvas>
+<p class="note">平面與立方體的交集多邊形以橘色顯示；視角與上方晶胞檢視器同步。</p>
+</div>
+<div>
+<div class="hkl">
+<label><b>h</b><input type="number" id="mh" step="1" value="1" aria-label="Miller 指數 h"></label>
+<label><b>k</b><input type="number" id="mk" step="1" value="1" aria-label="Miller 指數 k"></label>
+<label><b>l</b><input type="number" id="ml" step="1" value="1" aria-label="Miller 指數 l"></label>
+</div>
+<div class="presets" id="millerPresets" aria-label="常見 Miller 平面"></div>
+<p class="big">平面 <output id="millerName">(111)</output></p>
+<div class="formula" id="millerInfo"></div>
+<p class="note" id="millerNote"></p>
+<p class="warn note">提醒：Miller 指數應約化為最小整數比，例如 (222) 與 (111) 是同一平面族方向；本工具會提示約化結果，但依你輸入的數值計算截距。</p>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<p><strong>免責聲明 Disclaimer：</strong>本頁為教育用途的簡化模型。APF 與 a–r 關係假設原子為等大硬球且彼此相切；真實材料的鍵結、溫度、缺陷與離子半徑（依配位環境而異）都會使數值偏離。範例物質僅標示「典型」結構，實際相態可能隨溫度／壓力改變（例如鐵在高溫轉為 FCC）。密度估算忽略同位素組成與熱膨脹，勿用於工程或研究決策。</p>
+</footer>
+<script>
+"use strict";
+/* ---------- data & pure calculations ---------- */
+var AVOGADRO=6.02214076e23;
+function apfSC(){return Math.PI/6;}
+function apfBCC(){return Math.sqrt(3)*Math.PI/8;}
+function apfFCC(){return Math.PI/(3*Math.sqrt(2));}
+function apfDiamond(){return Math.sqrt(3)*Math.PI/16;}
+/* ionic APF from radii (pm): NaCl a=2(r++r-); CsCl a=2(r++r-)/sqrt3 */
+function apfNaCl(rp,rm){var a=2*(rp+rm);return 4*(4/3)*Math.PI*(Math.pow(rp,3)+Math.pow(rm,3))/Math.pow(a,3);}
+function apfCsCl(rp,rm){var a=2*(rp+rm)/Math.sqrt(3);return (4/3)*Math.PI*(Math.pow(rp,3)+Math.pow(rm,3))/Math.pow(a,3);}
+var CORNERS=[[0,0,0],[1,0,0],[0,1,0],[1,1,0],[0,0,1],[1,0,1],[0,1,1],[1,1,1]];
+var FACES=[[.5,.5,0],[.5,.5,1],[.5,0,.5],[.5,1,.5],[0,.5,.5],[1,.5,.5]];
+var EDGES=[[.5,0,0],[0,.5,0],[1,.5,0],[.5,1,0],[.5,0,1],[0,.5,1],[1,.5,1],[.5,1,1],[0,0,.5],[1,0,.5],[0,1,.5],[1,1,.5]];
+function tag(list,sp){return list.map(function(p){return{p:p,sp:sp};});}
+var STRUCTURES={
+ sc:{name:"簡單立方 SC",en:"Simple Cubic",atoms:1,atomsLabel:"1 個原子",cn:6,cnLabel:"6",
+   apf:apfSC,apfNote:"π/6",ar:"a = 2r",arNote:"邊上相切",
+   formula:"APF = π/6 ≈ 0.524；原子只在角落（8 × 1/8 = 1）",
+   examples:"釙 Po（α-Po，少數以 SC 結晶的元素）",
+   desc:"原子只佔立方體八個角落，沿邊方向相切。堆積最鬆散，金屬中極少見。",
+   note:"配位數 6（±x、±y、±z）。",species:[{label:"原子",color:"#38d6c4"}],
+   positions:function(){return tag(CORNERS,0);},radius:0.5,cell:"cube"},
+ bcc:{name:"體心立方 BCC",en:"Body-Centered Cubic",atoms:2,atomsLabel:"2 個原子",cn:8,cnLabel:"8",
+   apf:apfBCC,apfNote:"√3π/8",ar:"a = 4r/√3",arNote:"體對角線相切",
+   formula:"APF = √3π/8 ≈ 0.680；角落 8×1/8 + 體心 1 = 2",
+   examples:"鐵 Fe（α-Fe，室溫）、鎢 W、鉻 Cr、鉬 Mo",
+   desc:"角落之外，立方體中心還有一顆原子，沿體對角線與角落原子相切。",
+   note:"體心原子與 8 個角落等距，配位數 8；次近鄰（6 個，距離 a）僅略遠。",species:[{label:"原子",color:"#38d6c4"}],
+   positions:function(){return tag(CORNERS.concat([[.5,.5,.5]]),0);},radius:Math.sqrt(3)/4,cell:"cube"},
+ fcc:{name:"面心立方 FCC",en:"Face-Centered Cubic",atoms:4,atomsLabel:"4 個原子",cn:12,cnLabel:"12",
+   apf:apfFCC,apfNote:"π/(3√2)",ar:"a = 2√2 r",arNote:"面對角線相切",
+   formula:"APF = π/(3√2) ≈ 0.740；角落 8×1/8 + 面心 6×1/2 = 4",
+   examples:"銅 Cu、鋁 Al、鎳 Ni、金 Au、銀 Ag、γ-Fe（高溫）",
+   desc:"每個面的中心都有一顆原子，沿面對角線相切；與 HCP 並列等大硬球的最密堆積。",
+   note:"配位數 12，是等大球的最大配位數。",species:[{label:"原子",color:"#38d6c4"}],
+   positions:function(){return tag(CORNERS.concat(FACES),0);},radius:Math.sqrt(2)/4,cell:"cube"},
+ hcp:{name:"六方最密堆積 HCP",en:"Hexagonal Close-Packed",atoms:6,atomsLabel:"6 個原子（六方晶胞）",cn:12,cnLabel:"12",
+   apf:apfFCC,apfNote:"π/(3√2)（理想 c/a）",ar:"a = 2r，c = 1.633a",arNote:"理想 c/a = √(8/3)",
+   formula:"APF ≈ 0.740（理想 c/a）；角落 12×1/6 + 面心 2×1/2 + 內部 3 = 6",
+   examples:"鎂 Mg、鈦 Ti（α-Ti）、鋅 Zn、鈷 Co",
+   desc:"ABAB… 層狀最密堆積，慣用六方稜柱晶胞表示。真實金屬的 c/a 常偏離理想值（Zn 明顯較大），APF 也隨之略變。",
+   note:"圖中稜柱高 c 以理想比例 1.633a 繪製並等比縮放顯示。",species:[{label:"原子",color:"#38d6c4"}],
+   positions:function(){
+     var pts=[],i,ang;
+     for(i=0;i<6;i++){ang=i*Math.PI/3;pts.push({p:[0.5+0.5*Math.cos(ang),0.5+0.5*Math.sin(ang),0],sp:0});
+       pts.push({p:[0.5+0.5*Math.cos(ang),0.5+0.5*Math.sin(ang),1],sp:0});}
+     pts.push({p:[.5,.5,0],sp:0});pts.push({p:[.5,.5,1],sp:0});
+     for(i=0;i<3;i++){ang=i*2*Math.PI/3+Math.PI/6;
+       pts.push({p:[0.5+0.2887*Math.cos(ang),0.5+0.2887*Math.sin(ang),0.5],sp:0});}
+     return pts;},radius:0.25,cell:"hex"},
+ diamond:{name:"鑽石立方 Diamond Cubic",en:"Diamond Cubic",atoms:8,atomsLabel:"8 個原子",cn:4,cnLabel:"4",
+   apf:apfDiamond,apfNote:"√3π/16",ar:"a = 8r/√3",arNote:"沿體對角線 1/4 處相切",
+   formula:"APF = √3π/16 ≈ 0.340；FCC 骨架 4 + 內部 4 = 8",
+   examples:"碳 C（鑽石）、矽 Si、鍺 Ge、灰錫 α-Sn",
+   desc:"兩個互相穿插的 FCC 子晶格沿體對角線錯開 1/4。每顆原子以四面體方向共價鍵結 4 個鄰居，結構很「空」。圖中細線為最近鄰鍵結示意。",
+   note:"配位數只有 4，APF 遠低於金屬的最密堆積；這正是鑽石／矽密度相對低、卻硬度高（方向性共價鍵）的原因之一。",
+   species:[{label:"原子（C/Si）",color:"#ffb454"}],
+   positions:function(){
+     var base=CORNERS.concat(FACES),inner=[[.25,.25,.25],[.75,.75,.25],[.75,.25,.75],[.25,.75,.75]];
+     return tag(base.concat(inner),0);},radius:Math.sqrt(3)/8,cell:"cube",bonds:true},
+ nacl:{name:"氯化鈉型 NaCl（岩鹽）",en:"Rock Salt",atoms:4,atomsLabel:"4 個 NaCl 式單位",cn:6,cnLabel:"6 : 6",
+   apf:function(){return apfNaCl(102,181);},apfNote:"以 r(Na⁺)=102、r(Cl⁻)=181 pm 估算",ar:"a = 2(r₊ + r₋)",arNote:"沿邊陽–陰離子相切",
+   formula:"Na⁺、Cl⁻ 各佔一個 FCC 子晶格；每晶胞 4 Na⁺ + 4 Cl⁻",
+   examples:"NaCl、MgO、KCl、LiF、AgCl",
+   desc:"陰、陽離子各自形成 FCC 子晶格互相穿插；每個離子被 6 個異電荷離子八面體包圍。圖中離子大小依上述半徑比例繪製（縮放後）。",
+   note:"APF 依半徑比而定，並非普適常數；此處約 0.65。",species:[{label:"Na⁺（陽離子）",color:"#b18cff"},{label:"Cl⁻（陰離子）",color:"#5ee08a"}],
+   positions:function(){return tag(CORNERS.concat(FACES),1).concat(tag(EDGES.concat([[.5,.5,.5]]),0));},
+   radius:0.36,cell:"cube",ionicRadii:[102,181]},
+ cscl:{name:"氯化銫型 CsCl",en:"Cesium Chloride",atoms:1,atomsLabel:"1 個 CsCl 式單位",cn:8,cnLabel:"8 : 8",
+   apf:function(){return apfCsCl(167,181);},apfNote:"以 r(Cs⁺)=167、r(Cl⁻)=181 pm 估算",ar:"a = 2(r₊ + r₋)/√3",arNote:"沿體對角線相切",
+   formula:"角落一種離子、體心另一種；每晶胞 1 Cs⁺ + 1 Cl⁻（注意：不是 BCC 元素晶格）",
+   examples:"CsCl、CsBr、CsI、NH₄Cl（部分條件）",
+   desc:"外形像 BCC，但角落與體心是不同離子，所以是簡單立方 Bravais 晶格加雙原子基底。每個離子有 8 個異電荷最近鄰。",
+   note:"APF 依半徑比而定；以圖示半徑估算約 0.68。",species:[{label:"Cs⁺（陽離子）",color:"#ffb454"},{label:"Cl⁻（陰離子）",color:"#5ee08a"}],
+   positions:function(){return tag(CORNERS,1).concat([{p:[.5,.5,.5],sp:0}]);},
+   radius:0.34,cell:"cube",ionicRadii:[167,181]}
+};
+var ORDER=["sc","bcc","fcc","hcp","diamond","nacl","cscl"];
+/* density: n atoms/formula units, M g/mol, a in pm -> g/cm^3 (cubic cell) */
+function density(n,M,aPm){
+  if(!(n>0)||!(M>0)||!(aPm>0))return NaN;
+  var aCm=aPm*1e-10;
+  return n*M/(AVOGADRO*Math.pow(aCm,3));
+}
+function densityHCP(n,M,aPm){ /* hex prism V=(3√3/2)a²c, c=1.633a */
+  if(!(n>0)||!(M>0)||!(aPm>0))return NaN;
+  var aCm=aPm*1e-10,c=1.63299*aCm,V=(3*Math.sqrt(3)/2)*aCm*aCm*c;
+  return n*M/(AVOGADRO*V);
+}
+/* Miller indices */
+function millerIntercepts(h,k,l){
+  return [h,k,l].map(function(v){return v===0?Infinity:1/v;});
+}
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=a%b;a=b;b=t;}return a;}
+function millerReduced(h,k,l){
+  var g=gcd(gcd(h,k),l); if(g===0)return[0,0,0];
+  return [h/g,k/g,l/g];
+}
+function millerPlanePoints(h,k,l){
+  if(h===0&&k===0&&l===0)return[];
+  var b=[h<0?1:0,k<0?1:0,l<0?1:0];
+  var c=1+h*b[0]+k*b[1]+l*b[2]; /* plane h x+k y+l z = c inside unit cube */
+  var pts=[],edges=[],i,j;
+  for(i=0;i<8;i++)for(j=i+1;j<8;j++){
+    var d=0;for(var m=0;m<3;m++)if(CORNERS[i][m]!==CORNERS[j][m])d++;
+    if(d===1)edges.push([CORNERS[i],CORNERS[j]]);
+  }
+  edges.forEach(function(e){
+    var A=e[0],B=e[1];
+    var fa=h*A[0]+k*A[1]+l*A[2]-c, fb=h*B[0]+k*B[1]+l*B[2]-c;
+    if(fa===0)pts.push(A.slice());
+    if(fb===0)pts.push(B.slice());
+    if(fa*fb<0){var t=fa/(fa-fb);
+      pts.push([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]);}
+  });
+  /* dedupe */
+  var uniq=[];
+  pts.forEach(function(p){
+    if(!uniq.some(function(q){return Math.abs(q[0]-p[0])<1e-9&&Math.abs(q[1]-p[1])<1e-9&&Math.abs(q[2]-p[2])<1e-9;}))uniq.push(p);
+  });
+  if(uniq.length<3)return uniq;
+  var cen=[0,0,0];uniq.forEach(function(p){cen[0]+=p[0]/uniq.length;cen[1]+=p[1]/uniq.length;cen[2]+=p[2]/uniq.length;});
+  var n=[h,k,l],nl=Math.hypot(h,k,l);n=n.map(function(v){return v/nl;});
+  var ref=Math.abs(n[0])<0.9?[1,0,0]:[0,1,0];
+  var u=[n[1]*ref[2]-n[2]*ref[1],n[2]*ref[0]-n[0]*ref[2],n[0]*ref[1]-n[1]*ref[0]];
+  var ul=Math.hypot(u[0],u[1],u[2]);u=u.map(function(v){return v/ul;});
+  var v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+  uniq.sort(function(p,q){
+    function ang(x){var d=[x[0]-cen[0],x[1]-cen[1],x[2]-cen[2]];
+      return Math.atan2(d[0]*v[0]+d[1]*v[1]+d[2]*v[2],d[0]*u[0]+d[1]*u[1]+d[2]*u[2]);}
+    return ang(p)-ang(q);
+  });
+  return uniq;
+}
+</script>
+<script>
+"use strict";
+/* ---------- UI / rendering ---------- */
+var $=function(id){return document.getElementById(id);};
+var state={structure:"fcc",yaw:-32,pitch:24,radiusScale:0.62,spinning:false,miller:[1,1,1]};
+function fitCanvas(cv){
+  var dpr=window.devicePixelRatio||1,rect=cv.getBoundingClientRect();
+  var w=Math.max(280,rect.width||cv.width),h=w*(cv.id==="cellCanvas"?0.8125:0.846);
+  cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  cv.style.height=h+"px";
+  return{w:cv.width,h:cv.height,dpr:dpr};
+}
+function project(p,yawDeg,pitchDeg){
+  var x=p[0]-0.5,y=p[1]-0.5,z=p[2]-0.5;
+  var yw=yawDeg*Math.PI/180,pt=pitchDeg*Math.PI/180;
+  var x1=x*Math.cos(yw)-y*Math.sin(yw),y1=x*Math.sin(yw)+y*Math.cos(yw);
+  var y2=y1*Math.cos(pt)-z*Math.sin(pt),z2=y1*Math.sin(pt)+z*Math.cos(pt);
+  return{x:x1,y:-z2,depth:y2};
+}
+function cellEdges(cell){
+  var e=[],i;
+  if(cell==="hex"){
+    var bot=[],top=[];
+    for(i=0;i<6;i++){var a=i*Math.PI/3;
+      bot.push([0.5+0.5*Math.cos(a),0.5+0.5*Math.sin(a),0]);
+      top.push([0.5+0.5*Math.cos(a),0.5+0.5*Math.sin(a),1]);}
+    for(i=0;i<6;i++){e.push([bot[i],bot[(i+1)%6]]);e.push([top[i],top[(i+1)%6]]);e.push([bot[i],top[i]]);}
+    e.push([[.5,.5,0],[.5,.5,1]]);
+    return e;
+  }
+  for(i=0;i<8;i++)for(var j=i+1;j<8;j++){
+    var d=0;for(var m=0;m<3;m++)if(CORNERS[i][m]!==CORNERS[j][m])d++;
+    if(d===1)e.push([CORNERS[i],CORNERS[j]]);
+  }
+  return e;
+}
+function drawCell(){
+  var cv=$("cellCanvas");if(!cv)return;
+  var size=fitCanvas(cv),ctx=null;
+  try{ctx=cv.getContext("2d");}catch(e){ctx=null;}
+  if(!ctx)return;
+  var st=STRUCTURES[state.structure];
+  ctx.clearRect(0,0,size.w,size.h);
+  var scale=Math.min(size.w,size.h)*0.92,cx=size.w/2,cy=size.h/2;
+  function P(p){var q=project(p,state.yaw,state.pitch);
+    return{x:cx+q.x*scale,y:cy+q.y*scale,depth:q.depth};}
+  ctx.lineWidth=Math.max(1,size.dpr);ctx.strokeStyle="rgba(159,176,207,.55)";
+  cellEdges(st.cell).forEach(function(e){
+    var a=P(e[0]),b=P(e[1]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();});
+  var atoms=st.positions().map(function(a){
+    var q=P(a.p),r=st.radius;
+    if(st.ionicRadii){var sum=st.ionicRadii[0]+st.ionicRadii[1];
+      r=st.radius*2*st.ionicRadii[a.sp]/sum;}
+    return{x:q.x,y:q.y,depth:q.depth,r:r*scale*state.radiusScale,sp:a.sp,p:a.p};
+  });
+  if(st.bonds){
+    ctx.strokeStyle="rgba(255,180,84,.65)";ctx.lineWidth=Math.max(1.2,size.dpr*1.4);
+    var inner=atoms.slice(14);
+    inner.forEach(function(a){
+      atoms.slice(0,14).forEach(function(b){
+        var d=Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],a.p[2]-b.p[2]);
+        if(Math.abs(d-Math.sqrt(3)/4)<0.01){
+          ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+      });});
+  }
+  atoms.sort(function(a,b){return a.depth-b.depth;});
+  atoms.forEach(function(a){
+    var col=st.species[a.sp].color;
+    var g=ctx.createRadialGradient(a.x-a.r*0.35,a.y-a.r*0.35,a.r*0.1,a.x,a.y,a.r);
+    g.addColorStop(0,"#ffffff");g.addColorStop(0.35,col);g.addColorStop(1,"#0b1220");
+    ctx.beginPath();ctx.arc(a.x,a.y,Math.max(2,a.r),0,Math.PI*2);
+    ctx.fillStyle=g;ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.45)";ctx.stroke();
+  });
+  ctx.fillStyle="rgba(232,238,251,.85)";
+  ctx.font=(13*size.dpr)+"px system-ui,sans-serif";
+  ctx.fillText(st.name+"  APF≈"+st.apf().toFixed(3),12*size.dpr,20*size.dpr);
+}
+function drawMiller(){
+  var cv=$("millerCanvas");if(!cv)return;
+  var size=fitCanvas(cv),ctx=null;
+  try{ctx=cv.getContext("2d");}catch(e){ctx=null;}
+  if(!ctx)return;
+  ctx.clearRect(0,0,size.w,size.h);
+  var scale=Math.min(size.w,size.h)*0.9,cx=size.w/2,cy=size.h/2;
+  function P(p){var q=project(p,state.yaw,state.pitch);
+    return{x:cx+q.x*scale,y:cy+q.y*scale,depth:q.depth};}
+  var hkl=state.miller,pts=millerPlanePoints(hkl[0],hkl[1],hkl[2]);
+  if(pts.length>=3){
+    ctx.beginPath();
+    pts.forEach(function(p,i){var q=P(p);if(i===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);});
+    ctx.closePath();
+    ctx.fillStyle="rgba(255,180,84,.45)";ctx.fill();
+    ctx.strokeStyle="#ffb454";ctx.lineWidth=Math.max(1.5,size.dpr*1.6);ctx.stroke();
+    pts.forEach(function(p){var q=P(p);ctx.beginPath();
+      ctx.arc(q.x,q.y,3.2*size.dpr,0,Math.PI*2);ctx.fillStyle="#ffd9a0";ctx.fill();});
+  }
+  ctx.lineWidth=Math.max(1,size.dpr);ctx.strokeStyle="rgba(159,176,207,.8)";
+  cellEdges("cube").forEach(function(e){
+    var a=P(e[0]),b=P(e[1]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();});
+  /* axes */
+  var axes=[[[0,0,0],[1.25,0,0],"x (a)","#ff7a9c"],[[0,0,0],[0,1.25,0],"y (b)","#5ee08a"],[[0,0,0],[0,0,1.25],"z (c)","#6ab8ff"]];
+  ctx.font="bold "+(13*size.dpr)+"px system-ui,sans-serif";
+  axes.forEach(function(ax){var a=P(ax[0]),b=P(ax[1]);
+    ctx.strokeStyle=ax[3];ctx.lineWidth=Math.max(1.4,size.dpr*1.6);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+    ctx.fillStyle=ax[3];ctx.fillText(ax[2],b.x+4*size.dpr,b.y);});
+}
+function fmtFrac(v){
+  if(!isFinite(v))return"∞（平行該軸）";
+  if(Math.abs(v-Math.round(v))<1e-9)return String(Math.round(v));
+  var den=Math.round(1/Math.abs(v));
+  if(Math.abs(Math.abs(v)-1/den)<1e-9)return (v<0?"−":"")+"1/"+den;
+  return v.toFixed(3);
+}
+function fmtIndex(v){return v<0?String(v).replace("-","−"):String(v);}
+function updateMiller(){
+  var h=Math.round(+$("mh").value||0),k=Math.round(+$("mk").value||0),l=Math.round(+$("ml").value||0);
+  state.miller=[h,k,l];
+  $("millerName").textContent="("+fmtIndex(h)+" "+fmtIndex(k)+" "+fmtIndex(l)+")";
+  if(h===0&&k===0&&l===0){
+    $("millerInfo").textContent="(000) 不是有效平面：三個指數不可同時為 0。";
+    $("millerNote").textContent="請至少輸入一個非零指數。";
+    drawMiller();return;
+  }
+  var ic=millerIntercepts(h,k,l),red=millerReduced(h,k,l);
+  $("millerInfo").textContent="截距（以 a 為單位）：x 軸 "+fmtFrac(ic[0])+"，y 軸 "+fmtFrac(ic[1])+"，z 軸 "+fmtFrac(ic[2])+
+    "；平面多邊形頂點數 "+millerPlanePoints(h,k,l).length;
+  var notes=[];
+  if(h===0||k===0||l===0)notes.push("指數為 0 的軸與平面平行（截距 ∞）。");
+  if(h<0||k<0||l<0)notes.push("負指數表示平面截在負軸方向；圖中以平移一個晶胞的等價平面表示，方向（法向量）相同。");
+  if(red[0]!==h||red[1]!==k||red[2]!==l)
+    notes.push("約化為最小整數比為 ("+fmtIndex(red[0])+" "+fmtIndex(red[1])+" "+fmtIndex(red[2])+")，屬同一平面族方向，晶面間距較大。");
+  else notes.push("此為最小整數比。立方晶系晶面間距 d = a/√(h²+k²+l²) = a/"+Math.sqrt(h*h+k*k+l*l).toFixed(3)+"。");
+  $("millerNote").textContent=notes.join(" ");
+  drawMiller();
+}
+function selectStructure(id){
+  if(!STRUCTURES[id])return;
+  state.structure=id;
+  var st=STRUCTURES[id];
+  Array.prototype.forEach.call($("structBtns").children,function(b){
+    b.setAttribute("aria-pressed",b.dataset.id===id?"true":"false");});
+  $("structName").textContent=st.name+" · "+st.en;
+  $("structDesc").textContent=st.desc;
+  $("stAtoms").textContent=st.atoms;
+  $("stAtomsU").textContent=st.atomsLabel;
+  $("stCN").textContent=st.cnLabel;
+  $("stAPF").textContent=st.apf().toFixed(3);
+  $("stAPFU").textContent=st.apfNote;
+  $("stAR").textContent=st.ar;
+  $("stARU").textContent=st.arNote;
+  $("structFormula").textContent=st.formula;
+  $("structExamples").textContent=st.examples;
+  $("structNote").textContent=st.note;
+  $("legend").innerHTML=st.species.map(function(s){
+    return '<span><span class="dot" style="background:'+s.color+'"></span>'+s.label+"</span>";}).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("#cmpTable tbody tr"),function(tr){
+    tr.classList.toggle("hl",tr.dataset.id===id);});
+  drawCell();
+}
+function updateDensity(){
+  var id=$("densStruct").value,n=+$("densN").value,M=+$("densM").value,a=+$("densA").value;
+  var rho=(id==="hcp")?densityHCP(n,M,a):density(n,M,a);
+  $("densOut").textContent=isFinite(rho)?rho.toFixed(3):"—（請輸入正數）";
+  $("densNote").textContent=isFinite(rho)?
+    "以 n="+n+"、M="+M+" g/mol、a="+a+" pm 代入"+(id==="hcp"?"六方晶胞體積（理想 c/a）":"立方晶胞體積 a³")+
+    " 估算；真實密度會受溫度、缺陷與同位素組成影響。":"";
+  return rho;
+}
+var DENSITY_PRESETS=[
+ {label:"銅 Cu（FCC）",struct:"fcc",M:63.546,a:361.5,note:"文獻密度約 8.96 g/cm³"},
+ {label:"鐵 Fe（BCC）",struct:"bcc",M:55.845,a:286.6,note:"文獻密度約 7.87 g/cm³"},
+ {label:"鋁 Al（FCC）",struct:"fcc",M:26.982,a:404.9,note:"文獻密度約 2.70 g/cm³"},
+ {label:"矽 Si（鑽石）",struct:"diamond",M:28.085,a:543.1,note:"文獻密度約 2.33 g/cm³"},
+ {label:"NaCl（岩鹽）",struct:"nacl",M:58.443,a:564.0,note:"文獻密度約 2.16 g/cm³"},
+ {label:"鎂 Mg（HCP）",struct:"hcp",M:24.305,a:320.9,note:"文獻密度約 1.74 g/cm³（c/a 非理想，略有偏差）"}
+];
+function init(){
+  var wrap=$("structBtns");
+  ORDER.forEach(function(id){
+    var b=document.createElement("button");
+    b.type="button";b.dataset.id=id;b.textContent=STRUCTURES[id].name;
+    b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",function(){selectStructure(id);});
+    wrap.appendChild(b);
+  });
+  var tbody=document.querySelector("#cmpTable tbody");
+  ORDER.forEach(function(id){var st=STRUCTURES[id];
+    var tr=document.createElement("tr");tr.dataset.id=id;
+    tr.innerHTML="<td><b>"+st.name+"</b></td><td>"+st.atomsLabel+"</td><td>"+st.cnLabel+
+      "</td><td>"+st.apf().toFixed(3)+"</td><td>"+st.ar+"</td><td>"+st.examples+"</td>";
+    tbody.appendChild(tr);
+  });
+  var sel=$("densStruct");
+  ORDER.forEach(function(id){
+    var o=document.createElement("option");o.value=id;
+    o.textContent=STRUCTURES[id].name+"（n="+STRUCTURES[id].atoms+"）";sel.appendChild(o);
+  });
+  sel.value="fcc";
+  sel.addEventListener("change",function(){
+    $("densN").value=STRUCTURES[sel.value].atoms;updateDensity();});
+  ["densM","densA","densN"].forEach(function(id){
+    $(id).addEventListener("input",updateDensity);});
+  var pw=$("densityPresets");
+  DENSITY_PRESETS.forEach(function(p){
+    var b=document.createElement("button");b.type="button";b.textContent=p.label;
+    b.title=p.note;
+    b.addEventListener("click",function(){
+      sel.value=p.struct;$("densN").value=STRUCTURES[p.struct].atoms;
+      $("densM").value=p.M;$("densA").value=p.a;updateDensity();
+      $("densNote").textContent=p.label+"："+p.note+"；本估算見上方數值。";
+    });
+    pw.appendChild(b);
+  });
+  var mp=$("millerPresets");
+  [[1,0,0],[1,1,0],[1,1,1],[2,1,0],[1,-1,0],[2,1,1]].forEach(function(hkl){
+    var b=document.createElement("button");b.type="button";
+    b.textContent="("+hkl.map(fmtIndex).join(" ")+")";
+    b.addEventListener("click",function(){
+      $("mh").value=hkl[0];$("mk").value=hkl[1];$("ml").value=hkl[2];updateMiller();});
+    mp.appendChild(b);
+  });
+  ["mh","mk","ml"].forEach(function(id){$(id).addEventListener("input",updateMiller);});
+  $("yaw").addEventListener("input",function(){state.yaw=+$("yaw").value;drawCell();drawMiller();});
+  $("pitch").addEventListener("input",function(){state.pitch=+$("pitch").value;drawCell();drawMiller();});
+  $("radiusScale").addEventListener("input",function(){
+    state.radiusScale=+$("radiusScale").value/100;drawCell();});
+  $("resetView").addEventListener("click",function(){
+    state.yaw=-32;state.pitch=24;$("yaw").value=-32;$("pitch").value=24;
+    drawCell();drawMiller();});
+  var raf=null,last=0;
+  function spinStep(ts){
+    if(!state.spinning)return;
+    if(last)state.yaw=((state.yaw+(ts-last)*0.03+180)%360+360)%360-180;
+    last=ts;$("yaw").value=Math.round(state.yaw);
+    drawCell();drawMiller();
+    raf=requestAnimationFrame(spinStep);
+  }
+  $("spinBtn").addEventListener("click",function(){
+    state.spinning=!state.spinning;last=0;
+    $("spinBtn").setAttribute("aria-pressed",state.spinning?"true":"false");
+    $("spinBtn").textContent=state.spinning?"⏸ 停止自動旋轉":"▶ 開始自動旋轉";
+    if(state.spinning&&window.requestAnimationFrame)raf=requestAnimationFrame(spinStep);
+    else if(raf&&window.cancelAnimationFrame)cancelAnimationFrame(raf);
+  });
+  var drag=null,cv=$("cellCanvas");
+  cv.addEventListener("pointerdown",function(e){drag={x:e.clientX,y:e.clientY};
+    if(cv.setPointerCapture)try{cv.setPointerCapture(e.pointerId);}catch(err){}});
+  cv.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    state.yaw=Math.max(-180,Math.min(180,state.yaw+(e.clientX-drag.x)*0.4));
+    state.pitch=Math.max(-85,Math.min(85,state.pitch+(e.clientY-drag.y)*0.4));
+    drag={x:e.clientX,y:e.clientY};
+    $("yaw").value=Math.round(state.yaw);$("pitch").value=Math.round(state.pitch);
+    drawCell();drawMiller();
+  });
+  ["pointerup","pointercancel"].forEach(function(ev){
+    cv.addEventListener(ev,function(){drag=null;});});
+  window.addEventListener("resize",function(){drawCell();drawMiller();});
+  selectStructure("fcc");
+  updateDensity();
+  updateMiller();
+}
+window.__app={
+  STRUCTURES:STRUCTURES,ORDER:ORDER,state:state,
+  apf:function(id){return STRUCTURES[id].apf();},
+  apfSC:apfSC,apfBCC:apfBCC,apfFCC:apfFCC,apfDiamond:apfDiamond,
+  apfNaCl:apfNaCl,apfCsCl:apfCsCl,
+  density:density,densityHCP:densityHCP,
+  millerIntercepts:millerIntercepts,millerPlanePoints:millerPlanePoints,
+  millerReduced:millerReduced,project:project,
+  selectStructure:selectStructure,updateMiller:updateMiller,updateDensity:updateDensity,
+  DENSITY_PRESETS:DENSITY_PRESETS
+};
+init();
+</script>
+</body>
+</html>
